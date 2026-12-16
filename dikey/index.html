@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b0d13">
+<!-- YouTube oynatıcısı sayfanın adresini görmezse "hata 153" verir. -->
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Japonya</title>
+<style>
+  :root { --night: #0b0d13; --line: rgba(255,255,255,.22); --light: #f4f5f8; --soft: #c3c8d4; --sun: #e8563f; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--night); color: var(--light); color-scheme: dark; }
+  body { font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  [hidden] { display: none !important; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; }
+
+  /* Telefonda tam ekran, bilgisayarda telefon genişliğinde tek sütun */
+  #stage { position: relative; height: 100dvh; width: min(100%, 480px); margin-inline: auto; overflow: hidden; }
+
+  .page { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 24px 22px; }
+  .page h1 { font-size: clamp(30px, 8.6vw, 40px); line-height: 1.12; font-weight: 680; letter-spacing: -.022em; text-wrap: balance; }
+  .page p { color: var(--soft); }
+  .page form { display: grid; gap: 12px; }
+  .page input { width: 100%; padding: 17px 18px; border-radius: 14px; border: 1px solid var(--line); background: #1a1e2a; }
+  .main { border: 0; border-radius: 14px; padding: 17px 24px; font-weight: 680; background: var(--sun); color: #190703; }
+
+  /* Bir kesit = bir ekran. Parmakla birlikte hareket eder. */
+  #card { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr auto 1.25fr; touch-action: none; user-select: none; -webkit-user-select: none; will-change: transform; background: var(--night); }
+  #card.slide { transition: transform .26s cubic-bezier(.2,.7,.3,1); }
+  #glow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  #glow img { width: 100%; height: 100%; object-fit: cover; filter: blur(36px) brightness(.34) saturate(1.5); transform: scale(1.35); }
+  #head { position: relative; display: flex; justify-content: space-between; align-items: flex-start; padding: calc(16px + env(safe-area-inset-top)) 20px 0; color: var(--soft); font-variant-numeric: tabular-nums; }
+  #screen { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; }
+  #screen iframe, #screen > div { display: block; width: 100%; height: 100%; border: 0; }
+  #text { position: relative; display: flex; flex-direction: column; padding: 22px 20px calc(20px + env(safe-area-inset-bottom)); }
+  #title { font-size: clamp(27px, 7.8vw, 36px); line-height: 1.14; font-weight: 720; letter-spacing: -.022em; text-wrap: balance; }
+  #source { margin-top: 10px; color: var(--soft); font-size: 15px; }
+  #source a { color: inherit; text-underline-offset: 3px; }
+  #wait { margin-top: 10px; color: var(--soft); font-size: 15px; }
+  #next-up { margin-top: auto; color: var(--soft); font-size: 15px; }
+  #bar { margin-top: 12px; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  #bar i { display: block; height: 100%; background: var(--light); transform: scaleX(0); transform-origin: left; }
+
+  #keys { display: none; }
+  @media (hover: hover) and (min-width: 700px) and (min-height: 521px) {
+    #keys { position: fixed; display: grid; gap: 10px; left: calc(50% + 264px); top: 50%; transform: translateY(-50%); }
+    #keys button { border: 1px solid var(--line); border-radius: 12px; background: #1a1e2a; padding: 12px 18px; }
+  }
+  /* Telefon yan çevrilirse video ekranı kaplasın */
+  @media (orientation: landscape) and (max-height: 520px) {
+    #stage { width: 100%; }
+    #card { grid-template-rows: 100dvh; }
+    #screen { height: 100dvh; aspect-ratio: auto; }
+    #head, #text { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { #card.slide { transition-duration: .01s; } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <main id="door" class="page">
+    <h1>Ne izlemek istiyorsun?</h1>
+    <form id="ask">
+      <input id="wish" aria-label="İzlemek istediğin konu" autocomplete="off" value="Japonya'yı ve tarihini tanımak">
+      <button class="main" id="start">İzle</button>
+    </form>
+    <p id="note" role="status">Videolar kendiliğinden akar. Geçmek istersen yukarı kaydır.</p>
+  </main>
+
+  <main id="card" hidden>
+    <div id="glow"><img id="glow-img" alt=""></div>
+    <div id="head"><span>Japonya</span><span id="count"></span></div>
+    <div id="screen"><div id="player"></div></div>
+    <div id="text">
+      <h2 id="title" aria-live="polite"></h2>
+      <p id="source"></p>
+      <p id="wait" hidden>Birazdan kendiliğinden başlayacak.</p>
+      <p id="next-up"></p>
+      <div id="bar"><i></i></div>
+    </div>
+  </main>
+
+  <main id="end" class="page" hidden>
+    <h1>Japonya bitti.</h1>
+    <p id="end-text"></p>
+    <button class="main" id="again" type="button">Baştan izle</button>
+  </main>
+</div>
+<div id="keys" hidden>
+  <button id="prev" type="button">Önceki</button>
+  <button id="skip" type="button">Sonraki</button>
+</div>
+
+<script src="clips.js?v=1"></script>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'japonya-dikey';
+const store = {
+  read() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } },
+  write(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} }
+};
+
+// Durumlar: door -> loading -> playing -> (loading -> playing)* -> end
+let state = 'door', at = 0, player = null, finished = 0;
+let wakeLock = null, nudge = null, waitNote = null;
+let wrong = 0, retries = 0; // yanlış yerde oynama sayacı ve bu kesit için yeniden deneme hakkı
+let moving = false;         // ekran değişirken ikinci kaydırmayı alma
+
+const saved = store.read();
+if (saved.at > 0 && saved.at < CLIPS.length) at = saved.at;
+
+const api = new Promise((ok, fail) => {
+  window.onYouTubeIframeAPIReady = ok;
+  const s = document.createElement('script');
+  s.src = 'https://www.youtube.com/iframe_api';
+  s.onerror = fail;
+  document.head.append(s);
+});
+
+$('ask').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!/japon/i.test($('wish').value)) {
+    $('note').textContent = 'Bu denemede yalnızca Japonya var. Konuyu Japonya yapıp başlayabilirsin.';
+    return;
+  }
+  $('start').disabled = true;
+  try { await api; } catch {
+    $('note').textContent = 'YouTube açılamadı. İnternet bağlantını kontrol edip sayfayı yenile.';
+    $('start').disabled = false;
+    return;
+  }
+  document.activeElement?.blur();
+  $('door').hidden = true;
+  begin();
+});
+
+function begin() {
+  $('card').hidden = false;
+  $('keys').hidden = false;
+  keepAwake();
+  label();
+  if (player) return load();
+  state = 'loading';
+  player = new YT.Player('player', {
+    width: '100%', height: '100%', videoId: CLIPS[at].id,
+    playerVars: { autoplay: 1, playsinline: 1, controls: 0, fs: 0, disablekb: 1, iv_load_policy: 3, rel: 0, hl: 'tr', start: Math.floor(CLIPS[at].start), origin: location.origin },
+    events: {
+      onReady: load,
+      onStateChange: e => {
+        if (e.data === YT.PlayerState.PLAYING) clearTimeout(nudge);
+        if (e.data === YT.PlayerState.ENDED && state === 'playing') go(1, true);
+      },
+      onError: () => go(1, false) // silinmiş ya da kapatılmış video: bekletme, geç
+    }
+  });
+}
+
+function load() {
+  const c = CLIPS[at];
+  state = 'loading';
+  wrong = 0;
+  // Aynı video zaten açıksa yeniden yükleme, yalnızca sar
+  if (player.getVideoData?.()?.video_id === c.id && player.getPlayerState() === YT.PlayerState.PLAYING) {
+    player.seekTo(c.start, true);
+  } else {
+    player.loadVideoById({ videoId: c.id, startSeconds: c.start });
+  }
+  clearTimeout(nudge);
+  nudge = setTimeout(() => { if (state === 'loading') player.playVideo(); }, 4000);
+  clearTimeout(waitNote);
+  waitNote = setTimeout(() => { if (state === 'loading') $('wait').hidden = false; }, 3500);
+}
+
+function label() {
+  const c = CLIPS[at], n = CLIPS[at + 1];
+  retries = 0;
+  $('title').textContent = c.title;
+  $('glow-img').src = `https://i.ytimg.com/vi/${c.id}/mqdefault.jpg`;
+  const link = (href, text) => Object.assign(document.createElement('a'), { href, textContent: text, target: '_blank', rel: 'noopener' });
+  $('source').replaceChildren(
+    link(`https://www.youtube.com/watch?v=${c.id}&t=${Math.floor(c.start)}s`, c.source), ' · ',
+    link('https://creativecommons.org/licenses/by/4.0/deed.tr', 'CC BY'), ' · kısa bölüm');
+  $('next-up').textContent = n ? `Sırada: ${n.title}` : 'Son video';
+  $('count').textContent = `${at + 1} / ${CLIPS.length}`;
+  $('wait').hidden = true;
+  $('bar').firstElementChild.style.transform = 'scaleX(0)';
+  $('prev').disabled = at === 0;
+  store.write({ at });
+}
+
+// Ekranı kaydırarak değiştir: 1 sonraki, -1 önceki
+async function go(step, watched) {
+  if (moving || state === 'door' || state === 'end') return;
+  if (at + step < 0) return settle();
+  moving = true;
+  state = 'loading';
+  if (watched) finished++;
+  await slide(-step * 100);
+  if (at + step >= CLIPS.length) { moving = false; return finish(); }
+  at += step;
+  label();
+  load();
+  place(step * 100);
+  $('card').offsetHeight; // yeni yerini tarayıcıya işlet
+  await slide(0);
+  moving = false;
+}
+function place(percent) { $('card').classList.remove('slide'); $('card').style.transform = `translateY(${percent}%)`; }
+function slide(percent) {
+  $('card').classList.add('slide');
+  $('card').style.transform = `translateY(${percent}%)`;
+  return new Promise(r => setTimeout(r, 280));
+}
+function settle() { slide(0); }
+
+function finish() {
+  state = 'end';
+  clearTimeout(nudge); clearTimeout(waitNote);
+  player.stopVideo();
+  store.write({ at: 0 });
+  place(0);
+  $('card').hidden = true; $('keys').hidden = true; $('end').hidden = false;
+  $('end-text').textContent = `${finished} videoyu sonuna kadar izledin.`;
+  wakeLock?.release?.();
+}
+$('again').onclick = () => { at = 0; finished = 0; $('end').hidden = true; begin(); };
+
+// Parmakla kaydırma. Videonun üstü YouTube'a ait; kaydırma üstündeki ve altındaki alandan çalışır.
+let y0 = null, t0 = 0;
+const card = $('card');
+card.addEventListener('pointerdown', e => {
+  if (moving || e.target.closest('a')) return;
+  y0 = e.clientY; t0 = e.timeStamp;
+  card.setPointerCapture(e.pointerId);
+  card.classList.remove('slide');
+});
+card.addEventListener('pointermove', e => {
+  if (y0 === null || moving) return;
+  let d = e.clientY - y0;
+  if (d > 0 && at === 0) d /= 4; // ilk videoda geri yok
+  card.style.transform = `translateY(${d}px)`;
+});
+const lift = e => {
+  if (y0 === null) return;
+  const d = e.clientY - y0, fast = Math.abs(d) / Math.max(1, e.timeStamp - t0) > .45;
+  y0 = null;
+  if (moving) return;
+  if (e.type === 'pointerup' && (Math.abs(d) > innerHeight * .16 || (fast && Math.abs(d) > 24))) go(d < 0 ? 1 : -1, false);
+  else settle();
+};
+card.addEventListener('pointerup', lift);
+card.addEventListener('pointercancel', lift);
+
+let wheelLock = 0;
+addEventListener('wheel', e => {
+  if (Math.abs(e.deltaY) < 12 || Date.now() < wheelLock) return;
+  wheelLock = Date.now() + 900;
+  go(e.deltaY > 0 ? 1 : -1, false);
+}, { passive: true });
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowDown') go(1, false);
+  if (e.key === 'ArrowUp') go(-1, false);
+});
+$('skip').onclick = () => go(1, false);
+$('prev').onclick = () => go(-1, false);
+
+// Kesitin başını ve sonunu izle
+setInterval(() => {
+  if ((state !== 'playing' && state !== 'loading') || moving || !player?.getPlayerState) return;
+  const c = CLIPS[at], t = player.getCurrentTime();
+  const right = player.getVideoData()?.video_id === c.id;
+  if (state === 'loading') {
+    // Reklam sırasında durum PLAYING olmaz; reklam bitene kadar bekle
+    if (player.getPlayerState() !== YT.PlayerState.PLAYING) { wrong = 0; return; }
+    if (!right || t < c.start - 1 || t >= c.end) {
+      // YouTube son isteği yuttuysa 2 saniye sonra yeniden iste
+      if (++wrong > 10 && retries < 3) { retries++; load(); }
+      return;
+    }
+    state = 'playing';
+    clearTimeout(waitNote);
+    $('wait').hidden = true;
+  }
+  if (!right) return;
+  $('bar').firstElementChild.style.transform = `scaleX(${Math.min(1, Math.max(0, (t - c.start) / (c.end - c.start)))})`;
+  if (t >= c.end) go(1, true);
+}, 200);
+
+// Eller ıslakken ekran kararmasın
+async function keepAwake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !card.hidden) keepAwake();
+});
+</script>
+</body>
+</html>
