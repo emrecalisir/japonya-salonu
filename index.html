@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<!-- YouTube oynatıcısı sayfanın adresini görmezse "hata 153" verir. -->
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Japonya salonu</title>
+<style>
+  :root {
+    --hall: #10131c;
+    --hall-lit: #1d2333;
+    --line: #333b50;
+    --screen-light: #eef0f4;
+    --muted: #a3abbd;
+    --sun: #e8563f;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html { background: var(--hall); color: var(--screen-light); color-scheme: dark; }
+  body {
+    min-height: 100dvh;
+    font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  [hidden] { display: none !important; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; }
+
+  /* Giriş: ne izlemek istiyorsun? */
+  #door {
+    min-height: 100dvh; display: grid; align-content: center; gap: 22px;
+    width: min(100% - 40px, 600px); margin-inline: auto; padding-block: 32px;
+  }
+  #door h1 { font-size: clamp(30px, 8vw, 46px); line-height: 1.12; font-weight: 650; letter-spacing: -.02em; text-wrap: balance; }
+  #ask { display: grid; gap: 12px; }
+  #ask input {
+    width: 100%; padding: 17px 18px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--hall-lit);
+  }
+  .main {
+    border: 0; border-radius: 12px; padding: 17px 24px; font-weight: 650;
+    background: var(--sun); color: #190703;
+  }
+  #door p { color: var(--muted); }
+  #door #note { color: var(--screen-light); }
+
+  /* Salon */
+  #hall { min-height: 100dvh; padding-top: clamp(0px, 14dvh, 120px); }
+  #screen { width: 100%; aspect-ratio: 16 / 9; max-height: 76dvh; background: #000; }
+  #screen iframe, #screen > div { display: block; width: 100%; height: 100%; border: 0; }
+  #under { width: min(100% - 40px, 900px); margin: 0 auto; padding: 18px 0 24px; display: grid; gap: 16px; }
+  #bar { height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  #bar i { display: block; height: 100%; width: 100%; background: var(--sun); transform: scaleX(0); transform-origin: left; }
+  #title { font-size: clamp(22px, 5.4vw, 30px); line-height: 1.2; font-weight: 650; letter-spacing: -.01em; text-wrap: balance; }
+  #source { color: var(--muted); margin-top: 5px; }
+  #source a { color: inherit; text-underline-offset: 3px; }
+  #foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  #foot button {
+    background: transparent; border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 18px; min-height: 48px;
+  }
+  #foot button:hover { background: var(--hall-lit); }
+  #next-up { color: var(--muted); flex: 1 1 220px; }
+  #count { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  /* Telefon yan çevrilince ekran bütün salonu kaplasın */
+  @media (orientation: landscape) and (max-height: 520px) {
+    #hall { padding-top: 0; }
+    #screen { height: 100dvh; max-height: none; aspect-ratio: auto; }
+  }
+
+  #end { min-height: 100dvh; display: grid; align-content: center; justify-items: start; gap: 18px; width: min(100% - 40px, 600px); margin-inline: auto; }
+  #end h2 { font-size: clamp(28px, 7vw, 40px); line-height: 1.15; letter-spacing: -.02em; }
+  #end p { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<main id="door">
+  <h1>Ne izlemek istiyorsun?</h1>
+  <form id="ask">
+    <input id="wish" aria-label="İzlemek istediğin konu" autocomplete="off"
+           value="Japonya'yı ve tarihini tanımak">
+    <button class="main" id="start">Salona gir</button>
+  </form>
+  <p id="note" role="status" hidden></p>
+  <p id="info"></p>
+</main>
+
+<main id="hall" hidden>
+  <div id="screen"><div id="player"></div></div>
+  <div id="under">
+    <div id="bar"><i></i></div>
+    <div>
+      <h2 id="title" aria-live="polite"></h2>
+      <p id="source"></p>
+    </div>
+    <div id="foot">
+      <button id="prev" type="button">Önceki</button>
+      <button id="skip" type="button">Sonraki</button>
+      <span id="next-up"></span>
+      <span id="count"></span>
+    </div>
+  </div>
+</main>
+
+<main id="end" hidden>
+  <h2>Japonya bitti.</h2>
+  <p id="end-text"></p>
+  <button class="main" id="again" type="button">Baştan izle</button>
+</main>
+
+<script src="clips.js?v=2"></script>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'japonya-salonu';
+const store = {
+  read() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } },
+  write(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} }
+};
+
+// Salonun durumları: door -> loading -> playing -> (loading -> playing)* -> end
+let state = 'door', at = 0, player = null, finished = 0, wakeLock = null, stuck = null;
+
+const saved = store.read();
+if (saved.at > 0 && saved.at < CLIPS.length) at = saved.at;
+
+const minutes = Math.round(CLIPS.reduce((s, c) => s + c.end - c.start, 0) / 60);
+$('info').textContent = `${CLIPS.length} kısa kesit, yaklaşık ${minutes} dakika. Biri bitince öbürü kendiliğinden başlar.`
+  + (at ? ` Kaldığın yerden, ${at + 1}. kesitten devam edecek.` : '');
+
+// YouTube'un resmi oynatıcısı
+const api = new Promise((ok, fail) => {
+  window.onYouTubeIframeAPIReady = ok;
+  const s = document.createElement('script');
+  s.src = 'https://www.youtube.com/iframe_api';
+  s.onerror = fail;
+  document.head.append(s);
+});
+
+function say(text) { $('note').textContent = text; $('note').hidden = false; }
+
+$('ask').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!/japon/i.test($('wish').value)) {
+    say('Bu ilk denemede yalnızca Japonya salonu açık. Konuyu Japonya yapıp girebilirsin.');
+    return;
+  }
+  $('start').disabled = true;
+  try { await api; } catch {
+    say('YouTube açılamadı. İnternet bağlantını kontrol edip sayfayı yenile.');
+    $('start').disabled = false;
+    return;
+  }
+  $('door').hidden = true;
+  $('hall').hidden = false;
+  keepAwake();
+  open();
+});
+
+function open() {
+  state = 'loading';
+  label();
+  if (player) return load();
+  const c = CLIPS[at];
+  player = new YT.Player('player', {
+    width: '100%', height: '100%', videoId: c.id,
+    playerVars: { autoplay: 1, playsinline: 1, rel: 0, hl: 'tr', start: Math.floor(c.start), origin: location.origin },
+    events: {
+      onReady: load,
+      onStateChange: e => {
+        if (e.data === YT.PlayerState.PLAYING) { state = 'playing'; clearTimeout(stuck); }
+        if (e.data === YT.PlayerState.ENDED && state === 'playing') next(true);
+      },
+      onError: () => next(false) // silinmiş ya da kapatılmış video: bekletme, geç
+    }
+  });
+}
+
+function load() {
+  const c = CLIPS[at];
+  state = 'loading';
+  player.loadVideoById({ videoId: c.id, startSeconds: c.start });
+  clearTimeout(stuck);
+  // Tarayıcı kendiliğinden başlatmadıysa bir kez daha dene
+  stuck = setTimeout(() => { if (state === 'loading') player.playVideo(); }, 4000);
+}
+
+function label() {
+  const c = CLIPS[at], n = CLIPS[at + 1];
+  $('title').textContent = c.title;
+  const a = document.createElement('a');
+  a.href = `https://www.youtube.com/watch?v=${c.id}&t=${Math.floor(c.start)}s`;
+  a.target = '_blank'; a.rel = 'noopener';
+  a.textContent = c.source;
+  $('source').replaceChildren('Kaynak: ', a);
+  $('next-up').textContent = n ? `Sırada: ${n.title}` : 'Son kesit';
+  $('count').textContent = `${at + 1} / ${CLIPS.length}`;
+  $('prev').disabled = at === 0;
+  $('bar').firstElementChild.style.transform = 'scaleX(0)';
+  store.write({ at });
+}
+
+function next(watched) {
+  if (state === 'end') return;
+  if (watched) finished++;
+  if (at + 1 >= CLIPS.length) return finish();
+  at++;
+  label();
+  load();
+}
+
+function finish() {
+  state = 'end';
+  clearTimeout(stuck);
+  player.stopVideo();
+  store.write({ at: 0 });
+  $('hall').hidden = true;
+  $('end').hidden = false;
+  $('end-text').textContent = `${finished} kesiti sonuna kadar izledin.`;
+  wakeLock?.release?.();
+}
+
+$('skip').onclick = () => next(false);
+$('prev').onclick = () => { if (at) { at--; label(); load(); } };
+$('again').onclick = () => {
+  at = 0; finished = 0;
+  $('end').hidden = true; $('hall').hidden = false;
+  keepAwake(); open();
+};
+
+// Kesitin sonunu izle. Reklam sırasında video süresi ilerlemediği için kesit kısalmaz.
+setInterval(() => {
+  if (state !== 'playing') return;
+  const c = CLIPS[at];
+  if (player.getVideoData?.().video_id !== c.id) return;
+  const t = player.getCurrentTime();
+  const done = (t - c.start) / (c.end - c.start);
+  $('bar').firstElementChild.style.transform = `scaleX(${Math.min(1, Math.max(0, done))})`;
+  if (t >= c.end) next(true);
+}, 200);
+
+// Eller ıslakken ekran kararmasın
+async function keepAwake() {
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !$('hall').hidden) keepAwake();
+});
+</script>
+</body>
+</html>
