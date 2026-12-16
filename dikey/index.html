@@ -108,6 +108,7 @@ const store = {
 let state = 'door', at = 0, player = null, finished = 0;
 let wakeLock = null, nudge = null, waitNote = null;
 let wrong = 0, retries = 0; // yanlış yerde oynama sayacı ve bu kesit için yeniden deneme hakkı
+let resumed = false;        // bu kesitte kendiliğinden bir kez devam ettirildi mi
 let moving = false;         // ekran değişirken ikinci kaydırmayı alma
 
 const saved = store.read();
@@ -151,7 +152,11 @@ function begin() {
     events: {
       onReady: load,
       onStateChange: e => {
-        if (e.data === YT.PlayerState.PLAYING) clearTimeout(nudge);
+        if (e.data === YT.PlayerState.PLAYING) {
+          clearTimeout(nudge);
+          if (document.activeElement?.tagName === 'IFRAME') document.activeElement.blur();
+        }
+        if (e.data === YT.PlayerState.PAUSED) setTimeout(resume, 1500);
         if (e.data === YT.PlayerState.ENDED && state === 'playing') go(1, true);
       },
       onError: () => go(1, false) // silinmiş ya da kapatılmış video: bekletme, geç
@@ -175,9 +180,19 @@ function load() {
   waitNote = setTimeout(() => { if (state === 'loading') $('wait').hidden = false; }, 3500);
 }
 
+// Bildirim, arama gibi bir şey durdurduysa devam et. Videoya dokunarak durdurulduysa karışma:
+// dokununca odak oynatıcıya geçer; geçmese bile kesit başına yalnızca bir kez devam ettirilir.
+function resume() {
+  if (state !== 'playing' || resumed || document.visibilityState !== 'visible') return;
+  if (player.getPlayerState() !== YT.PlayerState.PAUSED || document.activeElement?.tagName === 'IFRAME') return;
+  resumed = true;
+  player.playVideo();
+}
+
 function label() {
   const c = CLIPS[at], n = CLIPS[at + 1];
   retries = 0;
+  resumed = false;
   $('title').textContent = c.title;
   $('glow-img').src = `https://i.ytimg.com/vi/${c.id}/mqdefault.jpg`;
   const link = (href, text) => Object.assign(document.createElement('a'), { href, textContent: text, target: '_blank', rel: 'noopener' });
@@ -294,7 +309,7 @@ setInterval(() => {
 // Eller ıslakken ekran kararmasın
 async function keepAwake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {} }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && !card.hidden) keepAwake();
+  if (document.visibilityState === 'visible' && !card.hidden) { keepAwake(); setTimeout(resume, 500); }
 });
 </script>
 </body>
