@@ -28,34 +28,30 @@
   .page input { width: 100%; padding: 17px 18px; border-radius: 14px; border: 1px solid var(--line); background: #1a1e2a; }
   .main { border: 0; border-radius: 14px; padding: 17px 24px; font-weight: 680; background: var(--sun); color: #190703; }
 
-  /* Bir kesit = bir ekran. Parmakla birlikte hareket eder. */
-  #card { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr auto 1.25fr; touch-action: none; user-select: none; -webkit-user-select: none; will-change: transform; background: var(--night); }
+  /* Bir video = bir ekran. Görüntü dikey, altındaki şerit kaydırma ve düğme için. */
+  #card { position: absolute; inset: 0; display: flex; flex-direction: column; will-change: transform; background: var(--night); }
   #card.slide { transition: transform .26s cubic-bezier(.2,.7,.3,1); }
-  #glow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-  #glow img { width: 100%; height: 100%; object-fit: cover; filter: blur(36px) brightness(.34) saturate(1.5); transform: scale(1.35); }
-  #head { position: relative; display: flex; justify-content: space-between; align-items: flex-start; padding: calc(16px + env(safe-area-inset-top)) 20px 0; color: var(--soft); font-variant-numeric: tabular-nums; }
-  #screen { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; }
-  #screen iframe, #screen > div { display: block; width: 100%; height: 100%; border: 0; }
-  #text { position: relative; display: flex; flex-direction: column; padding: 22px 20px calc(20px + env(safe-area-inset-bottom)); }
-  #title { font-size: clamp(27px, 7.8vw, 36px); line-height: 1.14; font-weight: 720; letter-spacing: -.022em; text-wrap: balance; }
-  #source { margin-top: 10px; color: var(--soft); font-size: 15px; }
-  #source a { color: inherit; text-underline-offset: 3px; }
-  #wait { margin-top: 10px; color: var(--soft); font-size: 15px; }
-  #next-up { margin-top: auto; color: var(--soft); font-size: 15px; }
-  #bar { margin-top: 12px; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  #screen { flex: 1 1 0; min-height: 0; display: flex; justify-content: center; align-items: center; background: #000; padding-top: env(safe-area-inset-top); }
+  #frame { height: 100%; aspect-ratio: 9 / 16; max-width: 100%; }
+  #frame iframe, #frame > div { display: block; width: 100%; height: 100%; border: 0; }
+  #text { flex: none; touch-action: none; user-select: none; -webkit-user-select: none; padding: 0 16px calc(12px + env(safe-area-inset-bottom)); }
+  #bar { height: 3px; margin: 0 -16px 12px; background: var(--line); overflow: hidden; }
   #bar i { display: block; height: 100%; background: var(--light); transform: scaleX(0); transform-origin: left; }
+  #row { display: flex; align-items: center; gap: 14px; }
+  #words { flex: 1 1 0; min-width: 0; }
+  #title { font-size: clamp(18px, 5.2vw, 22px); line-height: 1.2; font-weight: 700; letter-spacing: -.012em; text-wrap: balance; }
+  #source { margin-top: 4px; color: var(--soft); font-size: 14px; }
+  #source a { color: inherit; text-underline-offset: 3px; }
+  #next { flex: none; min-height: 60px; padding: 0 22px; border: 0; border-radius: 16px; font-weight: 700; background: var(--light); color: #11141c; }
+  #next:active { background: var(--soft); }
 
-  #keys { display: none; }
-  @media (hover: hover) and (min-width: 700px) and (min-height: 521px) {
-    #keys { position: fixed; display: grid; gap: 10px; left: calc(50% + 264px); top: 50%; transform: translateY(-50%); }
-    #keys button { border: 1px solid var(--line); border-radius: 12px; background: #1a1e2a; padding: 12px 18px; }
-  }
-  /* Telefon yan çevrilirse video ekranı kaplasın */
+  /* Telefon yan çevrilirse görüntü bütün yüksekliği alsın, şerit yana geçsin */
   @media (orientation: landscape) and (max-height: 520px) {
     #stage { width: 100%; }
-    #card { grid-template-rows: 100dvh; }
-    #screen { height: 100dvh; aspect-ratio: auto; }
-    #head, #text { display: none; }
+    #card { flex-direction: row; }
+    #screen { flex: none; }
+    #frame { height: 100dvh; }
+    #text { flex: 1 1 0; align-self: center; }
   }
   @media (prefers-reduced-motion: reduce) { #card.slide { transition-duration: .01s; } }
 </style>
@@ -68,19 +64,20 @@
       <input id="wish" aria-label="İzlemek istediğin konu" autocomplete="off" value="Japonya'yı ve tarihini tanımak">
       <button class="main" id="start">İzle</button>
     </form>
-    <p id="note" role="status">Videolar kendiliğinden akar. Geçmek istersen yukarı kaydır.</p>
+    <p id="note" role="status">Videolar kendiliğinden akar. Geçmek istersen "Sonraki"ye dokun.</p>
   </main>
 
   <main id="card" hidden>
-    <div id="glow"><img id="glow-img" alt=""></div>
-    <div id="head"><span>Japonya</span><span id="count"></span></div>
-    <div id="screen"><div id="player"></div></div>
+    <div id="screen"><div id="frame"><div id="player"></div></div></div>
     <div id="text">
-      <h2 id="title" aria-live="polite"></h2>
-      <p id="source"></p>
-      <p id="wait" hidden>Birazdan kendiliğinden başlayacak.</p>
-      <p id="next-up"></p>
       <div id="bar"><i></i></div>
+      <div id="row">
+        <div id="words">
+          <h2 id="title" aria-live="polite"></h2>
+          <p id="source"></p>
+        </div>
+        <button id="next" type="button">Sonraki</button>
+      </div>
     </div>
   </main>
 
@@ -90,15 +87,11 @@
     <button class="main" id="again" type="button">Baştan izle</button>
   </main>
 </div>
-<div id="keys" hidden>
-  <button id="prev" type="button">Önceki</button>
-  <button id="skip" type="button">Sonraki</button>
-</div>
 
-<script src="clips.js?v=1"></script>
+<script src="clips.js?v=2"></script>
 <script>
 const $ = id => document.getElementById(id);
-const KEY = 'japonya-dikey';
+const KEY = 'japonya-shorts';
 const store = {
   read() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } },
   write(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} }
@@ -106,7 +99,7 @@ const store = {
 
 // Durumlar: door -> loading -> playing -> (loading -> playing)* -> end
 let state = 'door', at = 0, player = null, finished = 0;
-let wakeLock = null, nudge = null, waitNote = null;
+let wakeLock = null, nudge = null;
 let wrong = 0, retries = 0; // yanlış yerde oynama sayacı ve bu kesit için yeniden deneme hakkı
 let resumed = false;        // bu kesitte kendiliğinden bir kez devam ettirildi mi
 let moving = false;         // ekran değişirken ikinci kaydırmayı alma
@@ -141,14 +134,13 @@ $('ask').addEventListener('submit', async e => {
 
 function begin() {
   $('card').hidden = false;
-  $('keys').hidden = false;
   keepAwake();
   label();
   if (player) return load();
   state = 'loading';
   player = new YT.Player('player', {
     width: '100%', height: '100%', videoId: CLIPS[at].id,
-    playerVars: { autoplay: 1, playsinline: 1, controls: 0, fs: 0, disablekb: 1, iv_load_policy: 3, rel: 0, hl: 'tr', start: Math.floor(CLIPS[at].start), origin: location.origin },
+    playerVars: { autoplay: 1, playsinline: 1, controls: 0, fs: 0, disablekb: 1, iv_load_policy: 3, rel: 0, hl: 'tr', origin: location.origin },
     events: {
       onReady: load,
       onStateChange: e => {
@@ -168,16 +160,15 @@ function load() {
   const c = CLIPS[at];
   state = 'loading';
   wrong = 0;
+  const from = c.start ?? 0;
   // Aynı video zaten açıksa yeniden yükleme, yalnızca sar
   if (player.getVideoData?.()?.video_id === c.id && player.getPlayerState() === YT.PlayerState.PLAYING) {
-    player.seekTo(c.start, true);
+    player.seekTo(from, true);
   } else {
-    player.loadVideoById({ videoId: c.id, startSeconds: c.start });
+    player.loadVideoById({ videoId: c.id, startSeconds: from });
   }
   clearTimeout(nudge);
   nudge = setTimeout(() => { if (state === 'loading') player.playVideo(); }, 4000);
-  clearTimeout(waitNote);
-  waitNote = setTimeout(() => { if (state === 'loading') $('wait').hidden = false; }, 3500);
 }
 
 // Bildirim, arama gibi bir şey durdurduysa devam et. Videoya dokunarak durdurulduysa karışma:
@@ -190,20 +181,14 @@ function resume() {
 }
 
 function label() {
-  const c = CLIPS[at], n = CLIPS[at + 1];
+  const c = CLIPS[at];
   retries = 0;
   resumed = false;
   $('title').textContent = c.title;
-  $('glow-img').src = `https://i.ytimg.com/vi/${c.id}/mqdefault.jpg`;
-  const link = (href, text) => Object.assign(document.createElement('a'), { href, textContent: text, target: '_blank', rel: 'noopener' });
-  $('source').replaceChildren(
-    link(`https://www.youtube.com/watch?v=${c.id}&t=${Math.floor(c.start)}s`, c.source), ' · ',
-    link('https://creativecommons.org/licenses/by/4.0/deed.tr', 'CC BY'), ' · kısa bölüm');
-  $('next-up').textContent = n ? `Sırada: ${n.title}` : 'Son video';
-  $('count').textContent = `${at + 1} / ${CLIPS.length}`;
-  $('wait').hidden = true;
+  const a = Object.assign(document.createElement('a'), { href: `https://www.youtube.com/shorts/${c.id}`, textContent: c.source, target: '_blank', rel: 'noopener' });
+  $('source').replaceChildren(a, ` · ${at + 1} / ${CLIPS.length}`);
+  $('next').textContent = at + 1 < CLIPS.length ? 'Sonraki' : 'Bitir';
   $('bar').firstElementChild.style.transform = 'scaleX(0)';
-  $('prev').disabled = at === 0;
   store.write({ at });
 }
 
@@ -234,26 +219,27 @@ function settle() { slide(0); }
 
 function finish() {
   state = 'end';
-  clearTimeout(nudge); clearTimeout(waitNote);
+  clearTimeout(nudge);
   player.stopVideo();
   store.write({ at: 0 });
   place(0);
-  $('card').hidden = true; $('keys').hidden = true; $('end').hidden = false;
+  $('card').hidden = true; $('end').hidden = false;
   $('end-text').textContent = `${finished} videoyu sonuna kadar izledin.`;
   wakeLock?.release?.();
 }
 $('again').onclick = () => { at = 0; finished = 0; $('end').hidden = true; begin(); };
 
-// Parmakla kaydırma. Videonun üstü YouTube'a ait; kaydırma üstündeki ve altındaki alandan çalışır.
+// Parmakla kaydırma alttaki şeritten çalışır; videonun üstü YouTube'a ait.
 let y0 = null, t0 = 0;
+const strip = $('text');
 const card = $('card');
-card.addEventListener('pointerdown', e => {
-  if (moving || e.target.closest('a')) return;
+strip.addEventListener('pointerdown', e => {
+  if (moving || e.target.closest('a, button')) return;
   y0 = e.clientY; t0 = e.timeStamp;
-  card.setPointerCapture(e.pointerId);
+  strip.setPointerCapture(e.pointerId);
   card.classList.remove('slide');
 });
-card.addEventListener('pointermove', e => {
+strip.addEventListener('pointermove', e => {
   if (y0 === null || moving) return;
   let d = e.clientY - y0;
   if (d > 0 && at === 0) d /= 4; // ilk videoda geri yok
@@ -264,11 +250,11 @@ const lift = e => {
   const d = e.clientY - y0, fast = Math.abs(d) / Math.max(1, e.timeStamp - t0) > .45;
   y0 = null;
   if (moving) return;
-  if (e.type === 'pointerup' && (Math.abs(d) > innerHeight * .16 || (fast && Math.abs(d) > 24))) go(d < 0 ? 1 : -1, false);
+  if (e.type === 'pointerup' && (Math.abs(d) > 60 || (fast && Math.abs(d) > 24))) go(d < 0 ? 1 : -1, false);
   else settle();
 };
-card.addEventListener('pointerup', lift);
-card.addEventListener('pointercancel', lift);
+strip.addEventListener('pointerup', lift);
+strip.addEventListener('pointercancel', lift);
 
 let wheelLock = 0;
 addEventListener('wheel', e => {
@@ -281,29 +267,28 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowDown') go(1, false);
   if (e.key === 'ArrowUp') go(-1, false);
 });
-$('skip').onclick = () => go(1, false);
-$('prev').onclick = () => go(-1, false);
+$('next').onclick = () => go(1, false);
 
 // Kesitin başını ve sonunu izle
 setInterval(() => {
   if ((state !== 'playing' && state !== 'loading') || moving || !player?.getPlayerState) return;
   const c = CLIPS[at], t = player.getCurrentTime();
   const right = player.getVideoData()?.video_id === c.id;
+  // Son yarım saniyeyi bırak: video bitince YouTube öneri ekranı gösteriyor
+  const from = c.start ?? 0, to = c.end ?? ((player.getDuration() || Infinity) - .5);
   if (state === 'loading') {
     // Reklam sırasında durum PLAYING olmaz; reklam bitene kadar bekle
     if (player.getPlayerState() !== YT.PlayerState.PLAYING) { wrong = 0; return; }
-    if (!right || t < c.start - 1 || t >= c.end) {
+    if (!right || t < from - 1 || t >= to) {
       // YouTube son isteği yuttuysa 2 saniye sonra yeniden iste
       if (++wrong > 10 && retries < 3) { retries++; load(); }
       return;
     }
     state = 'playing';
-    clearTimeout(waitNote);
-    $('wait').hidden = true;
   }
   if (!right) return;
-  $('bar').firstElementChild.style.transform = `scaleX(${Math.min(1, Math.max(0, (t - c.start) / (c.end - c.start)))})`;
-  if (t >= c.end) go(1, true);
+  $('bar').firstElementChild.style.transform = `scaleX(${Math.min(1, Math.max(0, (t - from) / (to - from)))})`;
+  if (t >= to) go(1, true);
 }, 200);
 
 // Eller ıslakken ekran kararmasın
