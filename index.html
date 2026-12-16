@@ -112,7 +112,7 @@
   <button class="main" id="again" type="button">Baştan izle</button>
 </main>
 
-<script src="clips.js?v=2"></script>
+<script src="clips.js?v=3"></script>
 <script>
 const $ = id => document.getElementById(id);
 const KEY = 'japonya-salonu';
@@ -123,6 +123,7 @@ const store = {
 
 // Salonun durumları: door -> loading -> playing -> (loading -> playing)* -> end
 let state = 'door', at = 0, player = null, finished = 0, wakeLock = null, stuck = null;
+let wrong = 0, retries = 0; // yanlış yerde oynama sayacı ve bu kesit için yeniden deneme hakkı
 
 const saved = store.read();
 if (saved.at > 0 && saved.at < CLIPS.length) at = saved.at;
@@ -171,7 +172,7 @@ function open() {
     events: {
       onReady: load,
       onStateChange: e => {
-        if (e.data === YT.PlayerState.PLAYING) { state = 'playing'; clearTimeout(stuck); }
+        if (e.data === YT.PlayerState.PLAYING) clearTimeout(stuck);
         if (e.data === YT.PlayerState.ENDED && state === 'playing') next(true);
       },
       onError: () => next(false) // silinmiş ya da kapatılmış video: bekletme, geç
@@ -182,7 +183,13 @@ function open() {
 function load() {
   const c = CLIPS[at];
   state = 'loading';
-  player.loadVideoById({ videoId: c.id, startSeconds: c.start });
+  wrong = 0;
+  // Aynı video zaten açıksa yeniden yükleme, yalnızca ileri ya da geri sar
+  if (player.getVideoData?.().video_id === c.id && player.getPlayerState() === YT.PlayerState.PLAYING) {
+    player.seekTo(c.start, true);
+  } else {
+    player.loadVideoById({ videoId: c.id, startSeconds: c.start });
+  }
   clearTimeout(stuck);
   // Tarayıcı kendiliğinden başlatmadıysa bir kez daha dene
   stuck = setTimeout(() => { if (state === 'loading') player.playVideo(); }, 4000);
@@ -190,6 +197,7 @@ function load() {
 
 function label() {
   const c = CLIPS[at], n = CLIPS[at + 1];
+  retries = 0;
   $('title').textContent = c.title;
   const a = document.createElement('a');
   a.href = `https://www.youtube.com/watch?v=${c.id}&t=${Math.floor(c.start)}s`;
@@ -233,10 +241,22 @@ $('again').onclick = () => {
 
 // Kesitin sonunu izle. Reklam sırasında video süresi ilerlemediği için kesit kısalmaz.
 setInterval(() => {
-  if (state !== 'playing') return;
+  if (state !== 'playing' && state !== 'loading') return;
+  if (!player?.getPlayerState) return;
   const c = CLIPS[at];
-  if (player.getVideoData?.().video_id !== c.id) return;
   const t = player.getCurrentTime();
+  const right = player.getVideoData()?.video_id === c.id;
+  if (state === 'loading') {
+    // Reklam sırasında durum PLAYING olmaz; reklam bitene kadar bekle
+    if (player.getPlayerState() !== YT.PlayerState.PLAYING) { wrong = 0; return; }
+    if (!right || t < c.start - 1 || t >= c.end) {
+      // Art arda basınca YouTube son isteği yutabiliyor: 2 saniye sonra yeniden iste
+      if (++wrong > 10 && retries < 3) { retries++; load(); }
+      return;
+    }
+    state = 'playing';
+  }
+  if (!right) return;
   const done = (t - c.start) / (c.end - c.start);
   $('bar').firstElementChild.style.transform = `scaleX(${Math.min(1, Math.max(0, done))})`;
   if (t >= c.end) next(true);
